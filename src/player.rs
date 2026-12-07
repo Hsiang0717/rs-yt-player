@@ -8,7 +8,7 @@ use rodio::{OutputStreamHandle, Sink};
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tracing::info;
@@ -99,6 +99,7 @@ pub struct AudioPlayer {
     range_buffer_stats: Arc<Mutex<Option<RangeBufferStats>>>,
     current_stream_total_size: Arc<Mutex<Option<u64>>>,
     byte_cache: Arc<Mutex<Option<(String, SharedByteCache)>>>,
+    is_rebinding: Arc<AtomicBool>,
 }
 
 impl AudioPlayer {
@@ -131,10 +132,20 @@ impl AudioPlayer {
             range_buffer_stats: Arc::new(Mutex::new(None)),
             current_stream_total_size: Arc::new(Mutex::new(None)),
             byte_cache: Arc::new(Mutex::new(None)),
+            is_rebinding: Arc::new(AtomicBool::new(false)),
         })
     }
 
     pub fn update_stream_handle(&self, new_handle: OutputStreamHandle) {
+        struct RebindGuard(Arc<AtomicBool>);
+        impl Drop for RebindGuard {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::SeqCst);
+            }
+        }
+        self.is_rebinding.store(true, Ordering::SeqCst);
+        let _rebind_guard = RebindGuard(Arc::clone(&self.is_rebinding));
+
         let was_active = self.is_active() && self.has_track();
         let resume_pos = self.current_position();
         {
@@ -152,7 +163,13 @@ impl AudioPlayer {
                 "Hot-swapping active playback stream to new audio device at {:.1}s",
                 resume_pos
             );
-            let _ = self.seek_to(resume_pos);
+            if let Err(e) = self.seek_to(resume_pos) {
+                tracing::warn!(
+                    "Failed to resume active stream after audio device switch: {:#}; pausing to preserve position.",
+                    e
+                );
+                self.pause();
+            }
         }
     }
 
@@ -728,7 +745,7 @@ impl AudioPlayer {
     }
 
     pub fn has_ended(&self) -> bool {
-        if self.stream_error().is_some() {
+        if self.is_rebinding.load(Ordering::SeqCst) || self.stream_error().is_some() {
             return false;
         }
         let (playback_active, reached_duration) = {
@@ -771,7 +788,6 @@ impl AudioPlayer {
         self.seek_to(target)
     }
 
-    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.sink.lock().unwrap().empty()
     }

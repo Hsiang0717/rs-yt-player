@@ -163,24 +163,63 @@ pub(crate) fn extract_stream_url_sync(
         format!("ytsearch1:{}", query)
     };
 
-    let output = silent_command(yt_dlp_path)
+    let mut child = silent_command(yt_dlp_path)
         .args([
             "--no-warnings",
             "--no-playlist",
+            "--socket-timeout",
+            "10",
             "-f",
             AUDIO_FORMAT_SELECTOR,
             "-j",
             &target,
         ])
-        .output()
-        .context("Failed to execute yt-dlp to refresh stream URL")?;
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .context("Failed to spawn yt-dlp to refresh stream URL")?;
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut stdout_pipe = child.stdout.take();
+    let mut stderr_pipe = child.stderr.take();
+    let stdout_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(ref mut pipe) = stdout_pipe {
+            let _ = std::io::Read::read_to_end(pipe, &mut buf);
+        }
+        buf
+    });
+    let stderr_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(ref mut pipe) = stderr_pipe {
+            let _ = std::io::Read::read_to_end(pipe, &mut buf);
+        }
+        buf
+    });
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let status = loop {
+        match child.try_wait()? {
+            Some(status) => break status,
+            None => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(anyhow!("yt-dlp stream refresh timed out after 20s"));
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    };
+
+    let stdout_bytes = stdout_handle.join().unwrap_or_default();
+    let stderr_bytes = stderr_handle.join().unwrap_or_default();
+
+    if !status.success() {
+        let stderr = String::from_utf8_lossy(&stderr_bytes);
         return Err(anyhow!("yt-dlp stream refresh failed: {}", stderr.trim()));
     }
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = String::from_utf8_lossy(&stdout_bytes);
     let first_json_line = stdout
         .lines()
         .find(|line| line.starts_with('{') && line.ends_with('}'))
