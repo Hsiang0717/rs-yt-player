@@ -744,6 +744,15 @@ impl AudioPlayer {
         timing.start_instant.is_some() && !timing.is_paused
     }
 
+    pub fn consumed_samples_count(&self) -> Option<u64> {
+        self.timing
+            .lock()
+            .unwrap()
+            .consumed_samples
+            .as_ref()
+            .map(|c| c.load(Ordering::Relaxed))
+    }
+
     pub fn has_ended(&self) -> bool {
         if self.is_rebinding.load(Ordering::SeqCst) || self.stream_error().is_some() {
             return false;
