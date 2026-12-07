@@ -62,19 +62,44 @@ pub fn spawn_audio_device_monitor() -> anyhow::Result<(
                 return;
             };
 
-            let mut tick_counter: u64 = 0;
             let mut rebind_pending = false;
             let mut retry_cooldown_ticks: u64 = 0;
+            let mut last_consumed_samples: Option<u64> = None;
+            let mut stalled_ticks: u64 = 0;
 
             loop {
                 std::thread::sleep(Duration::from_millis(250));
-                tick_counter = tick_counter.wrapping_add(1);
 
                 let system_resumed = crate::win32_window::take_system_resumed_for_audio();
-                let device_hot_swapped =
-                    tick_counter.is_multiple_of(6) && check_default_audio_device_changed();
+                let device_hot_swapped = check_default_audio_device_changed();
 
-                if system_resumed || device_hot_swapped {
+                let mut stream_stalled = false;
+                if !rebind_pending
+                    && player.is_active()
+                    && !player.is_empty()
+                    && !player.is_buffering()
+                {
+                    let cur_samples = player.consumed_samples_count();
+                    if cur_samples.is_some() && cur_samples == last_consumed_samples {
+                        stalled_ticks += 1;
+                        if stalled_ticks >= 8 {
+                            tracing::warn!(
+                                "Audio output stream stalled for 2s during active playback (WASAPI device likely invalidated); forcing stream re-bind."
+                            );
+                            stream_stalled = true;
+                            stalled_ticks = 0;
+                            last_consumed_samples = None;
+                        }
+                    } else {
+                        last_consumed_samples = cur_samples;
+                        stalled_ticks = 0;
+                    }
+                } else {
+                    last_consumed_samples = None;
+                    stalled_ticks = 0;
+                }
+
+                if system_resumed || device_hot_swapped || stream_stalled {
                     rebind_pending = true;
                     retry_cooldown_ticks = 0;
                 }

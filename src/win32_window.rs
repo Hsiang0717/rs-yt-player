@@ -375,7 +375,7 @@ pub fn try_find_and_hook() -> Option<HWND> {
 pub fn check_default_audio_device_changed() -> bool {
     unsafe {
         use windows::Win32::Media::Audio::{
-            IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender,
+            IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eMultimedia, eRender,
         };
         use windows::Win32::System::Com::{
             CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
@@ -399,18 +399,24 @@ pub fn check_default_audio_device_changed() -> bool {
         else {
             return false;
         };
-        let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else {
-            return false;
+        let get_role_id = |role| -> String {
+            let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, role) else {
+                return String::new();
+            };
+            let Ok(id_pwstr) = device.GetId() else {
+                return String::new();
+            };
+            let id = id_pwstr.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(id_pwstr.0 as *const _));
+            id
         };
-        let Ok(id_pwstr) = device.GetId() else {
-            return false;
-        };
-        let current_id = id_pwstr.to_string().unwrap_or_default();
-        CoTaskMemFree(Some(id_pwstr.0 as *const _));
 
-        if current_id.is_empty() {
+        let console_id = get_role_id(eConsole);
+        let multimedia_id = get_role_id(eMultimedia);
+        if console_id.is_empty() && multimedia_id.is_empty() {
             return false;
         }
+        let current_id = format!("{console_id}|{multimedia_id}");
         let mut last = LAST_AUDIO_DEVICE_ID.lock().unwrap();
         match &*last {
             Some(prev) if prev != &current_id => {
