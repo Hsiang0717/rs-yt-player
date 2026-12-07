@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_extractor_shared_http_client
     summary: Provides a globally shared static reqwest::Client configured with standard browser headers and timeout settings for thumbnail fetching and stream checks
     entrypoint:
-      id: src/extractor.rs#L13-23
+      id: src/extractor.rs#L11-23
       symbol: shared_http_client
       anchor: "pub fn shared_http_client() -> &'static reqwest::Client {"
     chain: []
@@ -15,7 +15,7 @@ clusters:
   - cluster_id: flow_extractor_audiometadata
     summary: Data transfer object storing comprehensive YouTube video metadata (id, title, uploader, duration, stream_url, thumbnail, loudness_db, start_offset)
     entrypoint:
-      id: src/extractor.rs#L26-46
+      id: src/extractor.rs#L25-40
       symbol: AudioMetadata
       anchor: "pub struct AudioMetadata {"
     chain: []
@@ -26,7 +26,7 @@ clusters:
   - cluster_id: flow_extractor_playlistitem
     summary: Lightweight representation of an individual item within an extracted YouTube playlist containing video id, title, and duration
     entrypoint:
-      id: src/extractor.rs#L43-63
+      id: src/extractor.rs#L42-49
       symbol: PlaylistItem
       anchor: "pub struct PlaylistItem {"
     chain: []
@@ -36,7 +36,7 @@ clusters:
   - cluster_id: flow_extractor_searchresult
     summary: Search candidate representation containing YouTube query matches with title, artist, duration, video ID, and thumbnail
     entrypoint:
-      id: src/extractor.rs#L52-72
+      id: src/extractor.rs#L51-58
       symbol: SearchResult
       anchor: "pub struct SearchResult {"
     chain: []
@@ -46,7 +46,7 @@ clusters:
   - cluster_id: flow_extractor_extractor
     summary: Main yt-dlp process manager and metadata extractor with automated binary discovery, self-update capability, and exponential backoff retry
     entrypoint:
-      id: src/extractor.rs#L124-100
+      id: src/extractor.rs#L124-126
       symbol: Extractor
       anchor: "pub struct Extractor {"
     chain: []

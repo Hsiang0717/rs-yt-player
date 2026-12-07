@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_ui_callbacks_pendingseekstate
     summary: State tracking struct representing user scrub and seek interactions to synchronize slider dragging with audio playback
     entrypoint:
-      id: src/ui_callbacks.rs#L73-93
+      id: src/ui_callbacks.rs#L73-80
       symbol: PendingSeekState
       anchor: "pub struct PendingSeekState {"
     chain: []
@@ -27,7 +27,7 @@ clusters:
   - cluster_id: flow_ui_callbacks_bind_library_controls
     summary: Binds user interaction callbacks for library tabs, favorites toggling, track favoriting, and enqueue-all operations
     entrypoint:
-      id: src/ui_callbacks/library.rs#L22-215
+      id: src/ui_callbacks/library.rs#L22-318
       symbol: bind_library_controls
       anchor: "pub fn bind_library_controls("
     chain: []

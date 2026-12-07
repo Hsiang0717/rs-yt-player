@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_smtc_smtcmanager
     summary: Integrates with Windows System Media Transport Controls (SMTC) using souvlaki/MediaControls to display OS media overlay metadata and capture hardware multimedia key events
     entrypoint:
-      id: src/smtc.rs#L11-31
+      id: src/smtc.rs#L11-18
       symbol: SmtcManager
       anchor: "pub struct SmtcManager {"
     chain: []

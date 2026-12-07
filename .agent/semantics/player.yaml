@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_player_loudness_db_to_gain
     summary: Computes linear gain multiplier from YouTube loudness_db to achieve ReplayGain/EBU R128 loudness normalization without clipping
     entrypoint:
-      id: src/player.rs#L18-24
+      id: src/player.rs#L16-24
       symbol: loudness_db_to_gain
       anchor: "pub fn loudness_db_to_gain(loudness_db: Option<f32>) -> f32 {"
     chain: []
@@ -16,7 +16,7 @@ clusters:
   - cluster_id: flow_player_audioplayer
     summary: Core audio sink managing Rodio playback pipelines, track timing, dynamic gain adjustments, buffer polling, and playback state
     entrypoint:
-      id: src/player.rs#L86-100
+      id: src/player.rs#L85-103
       symbol: AudioPlayer
       anchor: "pub struct AudioPlayer {"
     chain: []

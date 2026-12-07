@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_win32_window_is_window_visible
     summary: Checks whether the main Win32 application window is currently visible or minimized to system tray
     entrypoint:
-      id: src/win32_window.rs#L26-28
+      id: src/win32_window.rs#L19-29
       symbol: is_window_visible
       anchor: "pub fn is_window_visible() -> bool {"
     chain: []
@@ -15,7 +15,7 @@ clusters:
   - cluster_id: flow_win32_window_take_system_resumed
     summary: Atomic one-shot retrieval and reset of the system sleep resume event flag
     entrypoint:
-      id: src/win32_window.rs#L30-32
+      id: src/win32_window.rs#L31-33
       symbol: take_system_resumed
       anchor: "pub fn take_system_resumed() -> bool {"
     chain: []
@@ -25,7 +25,7 @@ clusters:
   - cluster_id: flow_win32_window_take_system_suspended
     summary: Atomic one-shot retrieval and reset of the system sleep suspension event flag
     entrypoint:
-      id: src/win32_window.rs#L34-36
+      id: src/win32_window.rs#L39-41
       symbol: take_system_suspended
       anchor: "pub fn take_system_suspended() -> bool {"
     chain: []
@@ -35,7 +35,7 @@ clusters:
   - cluster_id: flow_win32_window_take_window_moved_pos
     summary: Atomic retrieval and reset of pending window coordinate changes moved by the user
     entrypoint:
-      id: src/win32_window.rs#L38-40
+      id: src/win32_window.rs#L43-45
       symbol: take_window_moved_pos
       anchor: "pub fn take_window_moved_pos() -> Option<(i32, i32)> {"
     chain: []
@@ -45,7 +45,7 @@ clusters:
   - cluster_id: flow_win32_window_trim_process_working_set
     summary: Calls SetProcessWorkingSetSize(-1, -1) to release inactive memory pages back to Windows OS upon tray minimization
     entrypoint:
-      id: src/win32_window.rs#L130-135
+      id: src/win32_window.rs#L135-141
       symbol: trim_process_working_set
       anchor: "pub fn trim_process_working_set() {"
     chain: []
@@ -55,7 +55,7 @@ clusters:
   - cluster_id: flow_win32_window_set_taskbar_button
     summary: Toggles taskbar icon visibility using ITaskbarList::DeleteTab / AddTab when minimizing to tray
     entrypoint:
-      id: src/win32_window.rs#L137-156
+      id: src/win32_window.rs#L143-162
       symbol: set_taskbar_button
       anchor: "pub fn set_taskbar_button(hwnd: HWND, visible: bool) {"
     chain: []
@@ -65,7 +65,7 @@ clusters:
   - cluster_id: flow_win32_window_set_always_on_top
     summary: Toggles window topmost pinning state using Win32 SetWindowPos(HWND_TOPMOST / HWND_NOTOPMOST)
     entrypoint:
-      id: src/win32_window.rs#L158-175
+      id: src/win32_window.rs#L164-181
       symbol: set_always_on_top
       anchor: "pub fn set_always_on_top(hwnd: HWND, topmost: bool) {"
     chain: []
@@ -75,7 +75,7 @@ clusters:
   - cluster_id: flow_win32_window_restore_window_position
     summary: Validates and positions window on screen ensuring coordinates stay within visible monitor bounds
     entrypoint:
-      id: src/win32_window.rs#L177-201
+      id: src/win32_window.rs#L183-207
       symbol: restore_window_position
       anchor: "pub fn restore_window_position(hwnd: HWND, x: i32, y: i32) {"
     chain: []
@@ -85,7 +85,7 @@ clusters:
   - cluster_id: flow_win32_window_start_window_drag
     summary: Triggers native Win32 window dragging on frameless custom Morandi titlebar using WM_NCLBUTTONDOWN and HTCAPTION
     entrypoint:
-      id: src/win32_window.rs#L203-211
+      id: src/win32_window.rs#L209-217
       symbol: start_window_drag
       anchor: "pub fn start_window_drag(hwnd: HWND) {"
     chain: []
@@ -95,7 +95,7 @@ clusters:
   - cluster_id: flow_win32_window_minimize_to_tray
     summary: Hides main window removes taskbar entry and trims working set memory when user minimizes or closes
     entrypoint:
-      id: src/win32_window.rs#L213-219
+      id: src/win32_window.rs#L219-225
       symbol: minimize_to_tray
       anchor: "pub fn minimize_to_tray(hwnd: HWND) {"
     chain: []
@@ -105,7 +105,7 @@ clusters:
   - cluster_id: flow_win32_window_restore_from_tray
     summary: Unhides main window restores taskbar button and brings window to foreground when clicked from tray icon
     entrypoint:
-      id: src/win32_window.rs#L221-229
+      id: src/win32_window.rs#L227-235
       symbol: restore_from_tray
       anchor: "pub fn restore_from_tray(hwnd: HWND) {"
     chain: []
@@ -115,7 +115,7 @@ clusters:
   - cluster_id: flow_win32_window_singleinstanceguard
     summary: RAII handle holding the Windows named Mutex ensuring only a single instance of the player runs at any time
     entrypoint:
-      id: src/win32_window.rs#L231-100
+      id: src/win32_window.rs#L237-239
       symbol: SingleInstanceGuard
       anchor: "pub struct SingleInstanceGuard {"
     chain: []
@@ -125,7 +125,7 @@ clusters:
   - cluster_id: flow_win32_window_wake_existing_instance
     summary: Locates and activates an already-running instance window when a duplicate player process starts
     entrypoint:
-      id: src/win32_window.rs#L244-251
+      id: src/win32_window.rs#L250-257
       symbol: wake_existing_instance
       anchor: "pub fn wake_existing_instance() {"
     chain: []
@@ -135,7 +135,7 @@ clusters:
   - cluster_id: flow_win32_window_acquire_single_instance
     summary: Attempts to create a unique Win32 named Mutex (Local\\YouTubeAudioPlayerSingleInstanceMutex)
     entrypoint:
-      id: src/win32_window.rs#L253-268
+      id: src/win32_window.rs#L259-274
       symbol: acquire_single_instance
       anchor: "pub fn acquire_single_instance() -> Option<SingleInstanceGuard> {"
     chain: []
@@ -145,7 +145,7 @@ clusters:
   - cluster_id: flow_win32_window_find_current_process_window
     summary: Enumerates desktop windows via EnumWindows to match HWND belonging to the current process ID
     entrypoint:
-      id: src/win32_window.rs#L270-326
+      id: src/win32_window.rs#L276-332
       symbol: find_current_process_window
       anchor: "pub fn find_current_process_window() -> Option<HWND> {"
     chain: []
@@ -155,7 +155,7 @@ clusters:
   - cluster_id: flow_win32_window_try_find_and_hook
     summary: Locates the Slint window HWND and installs a custom Win32 WndProc hook for frameless Mica/Acrylic styling power events and device notifications
     entrypoint:
-      id: src/win32_window.rs#L352-366
+      id: src/win32_window.rs#L358-372
       symbol: try_find_and_hook
       anchor: "pub fn try_find_and_hook() -> Option<HWND> {"
     chain: []
@@ -165,7 +165,7 @@ clusters:
   - cluster_id: flow_win32_window_check_default_audio_device_changed
     summary: Polls IMMDeviceEnumerator default audio endpoint to detect headphone plug/unplug or Bluetooth audio route changes
     entrypoint:
-      id: src/win32_window.rs#L369-414
+      id: src/win32_window.rs#L374-431
       symbol: check_default_audio_device_changed
       anchor: "pub fn check_default_audio_device_changed() -> bool {"
     chain: []
@@ -175,7 +175,7 @@ clusters:
   - cluster_id: flow_win32_window_setup_windows_app_identity
     summary: Registers Windows AppUserModelID for explicit Windows taskbar grouping and SMTC thumbnail binding
     entrypoint:
-      id: src/win32_window.rs#L418-514
+      id: src/win32_window.rs#L433-531
       symbol: setup_windows_app_identity
       anchor: "pub fn setup_windows_app_identity() {"
     chain: []

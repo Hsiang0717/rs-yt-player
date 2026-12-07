@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_ui_models_load_cached_cover_image
     summary: Loads a locally cached track thumbnail image from the library directory and constructs a slint::Image instance
     entrypoint:
-      id: src/ui_models.rs#L15-36
+      id: src/ui_models.rs#L14-36
       symbol: load_cached_cover_image
       anchor: "pub fn load_cached_cover_image(library: &LibraryStore, id: &str) -> Option<slint::Image> {"
     chain: []

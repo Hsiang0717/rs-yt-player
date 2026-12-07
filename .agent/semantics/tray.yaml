@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_tray_systemtray
     summary: Manages the Windows notification area (system tray) icon, right-click context menu commands (Show, Play/Pause, Next, Prev, Quit), and dynamic tooltip track info
     entrypoint:
-      id: src/tray.rs#L7-27
+      id: src/tray.rs#L5-15
       symbol: SystemTray
       anchor: "pub struct SystemTray {"
     chain: []
