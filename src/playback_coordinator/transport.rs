@@ -278,11 +278,28 @@ pub fn trigger_toggle_play_pause(
             ui.set_track_status(slint::SharedString::from("PAUSED"));
         });
     } else {
+        let system_resumed = crate::win32_window::take_system_resumed();
+        let is_sink_empty = player.is_empty();
+        let is_local = player.is_local_file();
         let needs_refresh =
-            player.is_stream_expired_or_stale() || crate::win32_window::take_system_resumed();
+            !is_local && (player.is_stream_expired_or_stale() || system_resumed || is_sink_empty);
         if !needs_refresh {
             let cur_pos = player.current_position();
-            player.resume_direct();
+            if is_local && (is_sink_empty || system_resumed) {
+                if let Err(err) = player.seek_to(cur_pos) {
+                    error!(
+                        "Failed to resume local audio file at {:.1}s: {:#}",
+                        cur_pos, err
+                    );
+                    let _ = ui_weak.upgrade_in_event_loop(|ui| {
+                        ui.set_is_playing(false);
+                        ui.set_track_status(slint::SharedString::from("ERROR"));
+                    });
+                    return;
+                }
+            } else {
+                player.resume_direct();
+            }
             if let Some(smtc_arc) = &smtc
                 && let Ok(mut lock) = smtc_arc.lock()
             {

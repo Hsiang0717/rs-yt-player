@@ -8,7 +8,7 @@ clusters:
       id: src/ui_callbacks.rs#L73-80
       symbol: PendingSeekState
     chain:
-      - node: src/app_timer.rs#L28-558
+      - node: src/app_timer.rs#L120-630
         symbol: start_playback_polling_timer
         effect: Reads PendingSeekState every 100ms tick; skips slider position overwrite while user_scrub is active
     rules:
@@ -18,10 +18,10 @@ clusters:
   - cluster_id: polling_timer_lifecycle_guards
     summary: Central 100ms Slint timer managing progress, position persistence, sleep/resume, and auto-advance
     entrypoint:
-      id: src/app_timer.rs#L28-558
+      id: src/app_timer.rs#L120-630
       symbol: start_playback_polling_timer
     chain:
-      - node: src/win32_window.rs#L17-28
+      - node: src/win32_window.rs#L19-29
         symbol: is_window_visible
         effect: Suppresses high-frequency UI model updates when window is hidden in system tray
     rules:

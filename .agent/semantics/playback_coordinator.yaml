@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_playback_coordinator_play_with_metadata
     summary: Plays an audio stream directly using pre-extracted metadata and cached cover image without invoking a redundant yt-dlp lookup
     entrypoint:
-      id: src/playback_coordinator.rs#L29-197
+      id: src/playback_coordinator.rs#L23-197
       symbol: play_with_metadata
       anchor: "pub async fn play_with_metadata("
     chain: []
@@ -17,7 +17,7 @@ clusters:
   - cluster_id: flow_playback_coordinator_play_track
     summary: Full lifecycle track resolution and playback handling playlist unfolding, yt-dlp stream extraction, cover caching, audio playback initialization, and auto-recommendation fallback
     entrypoint:
-      id: src/playback_coordinator.rs#L200-437
+      id: src/playback_coordinator.rs#L199-437
       symbol: play_track
       anchor: "pub async fn play_track("
     chain: []
@@ -52,7 +52,7 @@ clusters:
   - cluster_id: flow_playback_coordinator_trigger_previous
     summary: Handles previous track navigation with standard media player double-click threshold restarting current track if played > 3 seconds, or switching to previous track
     entrypoint:
-      id: src/playback_coordinator/transport.rs#L134-204
+      id: src/playback_coordinator/transport.rs#L130-204
       symbol: trigger_previous
       anchor: "pub fn trigger_previous("
     chain: []
@@ -63,7 +63,7 @@ clusters:
   - cluster_id: flow_playback_coordinator_trigger_toggle_play_pause
     summary: Toggles playback between playing and paused, initializing audio stream if player was uninitialized or restarting from cached library position
     entrypoint:
-      id: src/playback_coordinator/transport.rs#L230-390
+      id: src/playback_coordinator/transport.rs#L230-407
       symbol: trigger_toggle_play_pause
       anchor: "pub fn trigger_toggle_play_pause("
     chain: []
@@ -74,7 +74,7 @@ clusters:
   - cluster_id: flow_playback_coordinator_trigger_seek_to_ratio
     summary: Processes ratio-based user seek requests (0.0 to 1.0) on the timeline progress bar with seek sequencing
     entrypoint:
-      id: src/playback_coordinator/transport.rs#L392-466
+      id: src/playback_coordinator/transport.rs#L409-483
       symbol: trigger_seek_to_ratio
       anchor: "pub fn trigger_seek_to_ratio("
     chain: []
@@ -85,7 +85,7 @@ clusters:
   - cluster_id: flow_playback_coordinator_trigger_seek_to_secs
     summary: Performs exact-second seeking on the currently loaded track
     entrypoint:
-      id: src/playback_coordinator/transport.rs#L468-492
+      id: src/playback_coordinator/transport.rs#L485-509
       symbol: trigger_seek_to_secs
       anchor: "pub fn trigger_seek_to_secs("
     chain: []

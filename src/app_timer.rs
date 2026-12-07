@@ -25,6 +25,98 @@ use crate::win32_window::{
 };
 use slint::ComponentHandle;
 
+/// Owns the `!Send` `rodio::OutputStream` on a dedicated MTA background thread so that
+/// WASAPI device enumeration, stream re-binding, old stream drop/join, and active-stream
+/// hot-swap seeks NEVER block the Slint UI thread during sleep/resume or device switching.
+pub fn spawn_audio_device_monitor() -> anyhow::Result<(
+    rodio::OutputStreamHandle,
+    std::sync::mpsc::SyncSender<Arc<AudioPlayer>>,
+)> {
+    let (init_tx, init_rx) =
+        std::sync::mpsc::sync_channel::<Result<rodio::OutputStreamHandle, String>>(1);
+    let (player_tx, player_rx) = std::sync::mpsc::sync_channel::<Arc<AudioPlayer>>(1);
+
+    std::thread::Builder::new()
+        .name("audio-device-monitor".to_string())
+        .spawn(move || {
+            let (initial_stream, initial_handle) = match rodio::OutputStream::try_default() {
+                Ok(pair) => pair,
+                Err(e) => {
+                    let _ = init_tx.send(Err(format!(
+                        "Failed to open default Windows audio output device: {}",
+                        e
+                    )));
+                    return;
+                }
+            };
+
+            if init_tx.send(Ok(initial_handle)).is_err() {
+                return;
+            }
+
+            let mut active_audio_stream: Option<rodio::OutputStream> = Some(initial_stream);
+            // Prime baseline default audio device ID on this MTA thread
+            let _ = check_default_audio_device_changed();
+
+            let Ok(player) = player_rx.recv() else {
+                return;
+            };
+
+            let mut tick_counter: u64 = 0;
+            let mut rebind_pending = false;
+            let mut retry_cooldown_ticks: u64 = 0;
+
+            loop {
+                std::thread::sleep(Duration::from_millis(250));
+                tick_counter = tick_counter.wrapping_add(1);
+
+                let system_resumed = crate::win32_window::take_system_resumed_for_audio();
+                let device_hot_swapped =
+                    tick_counter.is_multiple_of(6) && check_default_audio_device_changed();
+
+                if system_resumed || device_hot_swapped {
+                    rebind_pending = true;
+                    retry_cooldown_ticks = 0;
+                }
+
+                if rebind_pending {
+                    if retry_cooldown_ticks > 0 {
+                        retry_cooldown_ticks -= 1;
+                        continue;
+                    }
+                    info!(
+                        "Audio output endpoint change or system resume detected; re-binding audio stream."
+                    );
+                    // Drop the old WASAPI stream before opening the new default endpoint
+                    active_audio_stream = None;
+                    match rodio::OutputStream::try_default() {
+                        Ok((new_stream, new_handle)) => {
+                            active_audio_stream = Some(new_stream);
+                            player.update_stream_handle(new_handle);
+                            rebind_pending = false;
+                        }
+                        Err(e) => {
+                            tracing::warn!(
+                                "Could not re-open audio device (will retry): {:#}",
+                                e
+                            );
+                            retry_cooldown_ticks = 6; // retry after ~1.5s
+                        }
+                    }
+                }
+                let _ = &active_audio_stream;
+            }
+        })
+        .map_err(|e| anyhow::anyhow!("Failed to spawn audio device monitor thread: {}", e))?;
+
+    let handle = init_rx
+        .recv()
+        .map_err(|_| anyhow::anyhow!("Audio device monitor thread exited during startup"))?
+        .map_err(|e| anyhow::anyhow!(e))?;
+
+    Ok((handle, player_tx))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn start_playback_polling_timer(
     app: &AppWindow,
@@ -40,7 +132,6 @@ pub fn start_playback_polling_timer(
     last_query: Arc<Mutex<Option<String>>>,
     current_loading_abort: LoadingAbortHandle,
     pending_seek: Arc<Mutex<Option<PendingSeekState>>>,
-    audio_stream: rodio::OutputStream,
     seek_seq: Arc<AtomicU64>,
     seek_lock: Arc<tokio::sync::Mutex<()>>,
     sleep_timer: Arc<Mutex<SleepTimerMode>>,
@@ -66,14 +157,11 @@ pub fn start_playback_polling_timer(
     let mut last_smtc_sync = Instant::now();
     let mut last_pos_persist = Instant::now();
     let mut tick_counter: u64 = 0;
-    #[allow(unused_assignments)]
-    let mut active_audio_stream: Option<rodio::OutputStream> = Some(audio_stream);
 
     timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
-            let _ = &active_audio_stream;
             tick_counter = tick_counter.wrapping_add(1);
             let window_visible = is_window_visible();
 
@@ -96,22 +184,6 @@ pub fn start_playback_polling_timer(
                     && let Ok(mut lock) = smtc_arc.lock()
                 {
                     lock.set_playback(false, Some(Duration::from_secs_f32(cur_pos)));
-                }
-            }
-
-            // Check for system resume OR default audio output device hot-swap (every 1.5s)
-            let device_hot_swapped =
-                tick_counter.is_multiple_of(15) && check_default_audio_device_changed();
-            if crate::win32_window::take_system_resumed() || device_hot_swapped {
-                info!("Audio output endpoint change or system resume detected; re-binding audio stream.");
-                match rodio::OutputStream::try_default() {
-                    Ok((new_stream, new_handle)) => {
-                        player_for_timer.update_stream_handle(new_handle);
-                        active_audio_stream = Some(new_stream);
-                    }
-                    Err(e) => {
-                        tracing::warn!("Could not re-open audio device: {:#}", e);
-                    }
                 }
             }
 

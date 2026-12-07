@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_queue_canonical_query
     summary: Normalizes YouTube video URLs and search queries into canonical identifier strings to avoid duplicate queue entries
     entrypoint:
-      id: src/queue.rs#L28-36
+      id: src/queue.rs#L26-36
       symbol: canonical_query
       anchor: "pub fn canonical_query(query: &str) -> String {"
     chain: []
@@ -15,7 +15,7 @@ clusters:
   - cluster_id: flow_queue_preloadedtrack
     summary: Holds preloaded track metadata and pre-resolved stream URLs to enable fast next-track switching
     entrypoint:
-      id: src/queue.rs#L43-63
+      id: src/queue.rs#L42-47
       symbol: PreloadedTrack
       anchor: "pub struct PreloadedTrack {"
     chain: []

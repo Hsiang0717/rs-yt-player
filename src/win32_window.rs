@@ -18,6 +18,7 @@ const SNAP_THRESHOLD_PX: i32 = 16;
 
 pub static SYSTEM_WENT_TO_SLEEP: AtomicBool = AtomicBool::new(false);
 pub static SYSTEM_RESUMED_FROM_SLEEP: AtomicBool = AtomicBool::new(false);
+pub static SYSTEM_RESUMED_FOR_AUDIO: AtomicBool = AtomicBool::new(false);
 pub static WINDOW_VISIBLE: AtomicBool = AtomicBool::new(true);
 
 static LAST_MOVED_POS: Mutex<Option<(i32, i32)>> = Mutex::new(None);
@@ -29,6 +30,10 @@ pub fn is_window_visible() -> bool {
 
 pub fn take_system_resumed() -> bool {
     SYSTEM_RESUMED_FROM_SLEEP.swap(false, Ordering::SeqCst)
+}
+
+pub fn take_system_resumed_for_audio() -> bool {
+    SYSTEM_RESUMED_FOR_AUDIO.swap(false, Ordering::SeqCst)
 }
 
 pub fn take_system_suspended() -> bool {
@@ -66,6 +71,7 @@ pub unsafe extern "system" fn window_subclass_proc(
         {
             info!("Power notification: System resumed from sleep/hibernate.");
             SYSTEM_RESUMED_FROM_SLEEP.store(true, Ordering::SeqCst);
+            SYSTEM_RESUMED_FOR_AUDIO.store(true, Ordering::SeqCst);
         }
     }
 
@@ -373,10 +379,21 @@ pub fn check_default_audio_device_changed() -> bool {
         };
         use windows::Win32::System::Com::{
             CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
-            CoTaskMemFree,
+            CoTaskMemFree, CoUninitialize,
         };
 
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        struct ComGuard(bool);
+        impl Drop for ComGuard {
+            fn drop(&mut self) {
+                if self.0 {
+                    unsafe {
+                        CoUninitialize();
+                    }
+                }
+            }
+        }
+
+        let _com_guard = ComGuard(CoInitializeEx(None, COINIT_MULTITHREADED).is_ok());
         let Ok(enumerator) =
             CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER)
         else {

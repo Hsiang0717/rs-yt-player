@@ -16,7 +16,7 @@ clusters:
   - cluster_id: flow_library_trackrecord
     summary: Persistent data model representing a cataloged audio track with metadata, favorite flag, play counter, and cached local cover path
     entrypoint:
-      id: src/library.rs#L545-560
+      id: src/library.rs#L565-580
       symbol: TrackRecord
       anchor: "use super::{LibraryStore, RepeatMode, TrackRecord, format_duration_secs};"
     chain: []
@@ -27,7 +27,7 @@ clusters:
   - cluster_id: flow_library_librarystore
     summary: Thread-safe local JSON storage manager persisting user play history, favorites, window dimensions/coordinates, volume, and last played position
     entrypoint:
-      id: src/library.rs#L585-612
+      id: src/library.rs#L605-632
       symbol: LibraryStore
       anchor: "let store = LibraryStore::load_from_path(path.clone());"
     chain: []

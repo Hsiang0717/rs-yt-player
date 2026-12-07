@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_cli_run_cli_mode
     summary: Executes headless command-line audio streaming, SMTC session diagnostics, or automated CI smoke testing without GUI initialization
     entrypoint:
-      id: src/cli.rs#L7-190
+      id: src/cli.rs#L6-190
       symbol: run_cli_mode
       anchor: "pub async fn run_cli_mode(raw_args: Vec<String>, is_smoke_test: bool) -> Result<()> {"
     chain: []

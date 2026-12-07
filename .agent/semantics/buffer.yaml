@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_buffer_bufferstats
     summary: Atomic buffer metrics tracker measuring buffered byte progress, consumer read offsets, and download throughput
     entrypoint:
-      id: src/buffer.rs#L18-38
+      id: src/buffer.rs#L17-21
       symbol: BufferStats
       anchor: "pub struct BufferStats {"
     chain: []

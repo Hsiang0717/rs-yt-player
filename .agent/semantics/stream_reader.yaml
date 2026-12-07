@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_stream_reader_bytecache
     summary: In-memory chunk buffer caching HTTP media streams to prevent jitter and minimize network re-requests
     entrypoint:
-      id: src/stream_reader/cache.rs#L8-28
+      id: src/stream_reader/cache.rs#L3-10
       symbol: ByteCache
       anchor: "pub struct ByteCache {"
     chain: []
@@ -15,7 +15,7 @@ clusters:
   - cluster_id: flow_stream_reader_decodedaudiosource
     summary: Symphonia-powered audio stream decoder translating WebM/Opus, M4A/AAC into raw PCM f32 samples for Rodio playback
     entrypoint:
-      id: src/stream_reader/decoder.rs#L24-44
+      id: src/stream_reader/decoder.rs#L24-34
       symbol: DecodedAudioSource
       anchor: "pub struct DecodedAudioSource {"
     chain: []
@@ -45,7 +45,7 @@ clusters:
   - cluster_id: flow_stream_reader_httpstreamreader
     summary: HTTP streaming adapter handling segmented range downloads and auto-reconnect on network interruptions
     entrypoint:
-      id: src/stream_reader/http.rs#L52-72
+      id: src/stream_reader/http.rs#L51-62
       symbol: HttpStreamReader
       anchor: "pub struct HttpStreamReader {"
     chain: []
@@ -55,7 +55,7 @@ clusters:
   - cluster_id: flow_stream_reader_rangebufferstats
     summary: Real-time telemetry tracking range buffering progress, buffered seconds, and throughput
     entrypoint:
-      id: src/stream_reader/range_source.rs#L24-44
+      id: src/stream_reader/range_source.rs#L23-27
       symbol: RangeBufferStats
       anchor: "pub struct RangeBufferStats {"
     chain: []
@@ -65,7 +65,7 @@ clusters:
   - cluster_id: flow_stream_reader_asyncrangemediasource
     summary: Asynchronous media source supporting arbitrary seeking over remote HTTP streams via HTTP Range headers
     entrypoint:
-      id: src/stream_reader/range_source.rs#L53-73
+      id: src/stream_reader/range_source.rs#L52-56
       symbol: AsyncRangeMediaSource
       anchor: "pub struct AsyncRangeMediaSource {"
     chain: []

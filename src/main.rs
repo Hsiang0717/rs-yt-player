@@ -89,13 +89,12 @@ async fn main() -> Result<()> {
 
     let app = AppWindow::new()?;
     let extractor = Arc::new(Extractor::new().await?);
-    let (stream, stream_handle) = rodio::OutputStream::try_default().map_err(|e| {
-        anyhow::anyhow!("Failed to open default Windows audio output device: {}", e)
-    })?;
+    let (stream_handle, audio_monitor_tx) = app_timer::spawn_audio_device_monitor()?;
     let player = Arc::new(AudioPlayer::new(
         &stream_handle,
         extractor.yt_dlp_path().to_path_buf(),
     )?);
+    let _ = audio_monitor_tx.send(Arc::clone(&player));
 
     // Load persisted Library & Session state
     let play_queue = PlayQueue::new();
@@ -245,7 +244,6 @@ async fn main() -> Result<()> {
         Arc::clone(&last_query),
         Arc::clone(&current_loading_abort),
         Arc::clone(&pending_seek),
-        stream,
         seek_seq,
         seek_lock,
         sleep_timer,

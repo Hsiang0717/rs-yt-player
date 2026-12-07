@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_app_timer_start_playback_polling_timer
     summary: Initializes a 100ms Slint polling timer coordinating playback progress, position persistence, sleep/resume transitions, SMTC media controls, tray events, audio device changes, and track auto-advance
     entrypoint:
-      id: src/app_timer.rs#L29-558
+      id: src/app_timer.rs#L120-630
       symbol: start_playback_polling_timer
       anchor: "pub fn start_playback_polling_timer("
     chain: []
