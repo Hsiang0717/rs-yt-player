@@ -35,10 +35,10 @@ clusters:
       id: src/stream_reader/cache.rs#L3-10
       symbol: ByteCache
     chain:
-      - node: src/library.rs#L606-719
+      - node: src/library.rs#L617-733
         symbol: prune_cache_async
         effect: Enforces 3GB / 200-track disk audio cache and 300-cover LRU limits in background thread
-      - node: src/library.rs#L391-409
+      - node: src/library.rs#L399-418
         symbol: add_favorites
         effect: Batch deduplicates and prepends favorite tracks atomically to library.json
     rules:

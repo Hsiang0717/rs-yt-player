@@ -132,6 +132,15 @@ pub unsafe extern "system" fn window_subclass_proc(
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
+/// Aligns subsequent window resize/redraw operations to the start of a fresh
+/// DWM composition interval so OpenGL/FemtoVG finishes swapping before DWM
+/// composites the resized HWND.
+pub fn flush_dwm() {
+    unsafe {
+        let _ = windows::Win32::Graphics::Dwm::DwmFlush();
+    }
+}
+
 /// Trims the process working set, returning unused memory pages to Windows.
 pub fn trim_process_working_set() {
     unsafe {
