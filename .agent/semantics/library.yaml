@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_library_format_duration_secs
     summary: Converts floating-point seconds into human-readable duration strings (mm:ss or hh:mm:ss) with negative zero clamping
     entrypoint:
-      id: src/library.rs#L8-18
+      id: src/library.rs#L9-19
       symbol: format_duration_secs
       anchor: "pub fn format_duration_secs(seconds: f64) -> String {"
     chain: []
@@ -16,7 +16,7 @@ clusters:
   - cluster_id: flow_library_trackrecord
     summary: Persistent data model representing a cataloged audio track with metadata, favorite flag, play counter, and cached local cover path
     entrypoint:
-      id: src/library.rs#L741-756
+      id: src/library.rs#L755-770
       symbol: TrackRecord
       anchor: "use super::{LibraryStore, RepeatMode, TrackRecord, format_duration_secs};"
     chain: []
@@ -27,7 +27,7 @@ clusters:
   - cluster_id: flow_library_librarystore
     summary: Thread-safe local JSON storage manager persisting user play history, favorites, window dimensions/coordinates, volume, and last played position
     entrypoint:
-      id: src/library.rs#L781-808
+      id: src/library.rs#L795-822
       symbol: LibraryStore
       anchor: "let store = LibraryStore::load_from_path(path.clone());"
     chain: []
