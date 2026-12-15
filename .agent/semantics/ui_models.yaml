@@ -105,7 +105,7 @@ clusters:
   - cluster_id: flow_ui_models_sync_queue_to_ui
     summary: Synchronizes the current PlayQueue state and active selection index to the Slint AppWindow
     entrypoint:
-      id: src/ui_models.rs#L229-232
+      id: src/ui_models.rs#L232-237
       symbol: sync_queue_to_ui
       anchor: "pub fn sync_queue_to_ui(ui: &AppWindow, queue: &PlayQueue, library: &LibraryStore) {"
     chain: []
@@ -115,7 +115,7 @@ clusters:
   - cluster_id: flow_ui_models_apply_queue_expanded
     summary: Updates the Slint queue side-drawer visibility and triggers layout width transitions
     entrypoint:
-      id: src/ui_models.rs#L234-245
+      id: src/ui_models.rs#L246-269
       symbol: apply_queue_expanded
       anchor: "pub fn apply_queue_expanded(ui: &AppWindow, expanded: bool) {"
     chain: []
@@ -125,7 +125,7 @@ clusters:
   - cluster_id: flow_ui_models_cache_track_cover
     summary: Downloads a thumbnail image from a remote URL and persists it to the local covers directory
     entrypoint:
-      id: src/ui_models.rs#L247-265
+      id: src/ui_models.rs#L271-289
       symbol: cache_track_cover
       anchor: "pub async fn cache_track_cover("
     chain: []
@@ -135,7 +135,7 @@ clusters:
   - cluster_id: flow_ui_models_is_url
     summary: Heuristic check whether a search query string is an HTTP/HTTPS URL
     entrypoint:
-      id: src/ui_models.rs#L267-269
+      id: src/ui_models.rs#L291-293
       symbol: is_url
       anchor: "pub fn is_url(query: &str) -> bool {"
     chain: []

@@ -214,7 +214,11 @@ export component AppWindow inherits Window {
                 toggle_queue => { root.toggle_queue(); }
             }
 
-            if root.queue_expanded: PlaylistDrawerView {
+            PlaylistDrawerView {
+                visible: root.queue_expanded;
+                vertical-stretch: root.queue_expanded ? 1 : 0;
+                min-height: 0px;
+                max-height: root.queue_expanded ? 100000px : 0px;
                 panel_tab: root.panel_tab;
                 panel_message: root.panel_message;
                 is_loading: root.is_loading;
