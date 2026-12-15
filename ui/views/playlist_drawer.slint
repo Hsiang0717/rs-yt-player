@@ -14,8 +14,14 @@ export component PlaylistDrawerView inherits Rectangle {
     in property <[TrackRow]> favorite_items: [];
 
     in-out property <length> playlist_scroll_y: 0px;
+    private property <bool> pending_scroll_to_current: false;
 
     public function scroll_to_current() {
+        if !root.visible || root.height <= 48px {
+            root.pending_scroll_to_current = true;
+            return;
+        }
+        root.pending_scroll_to_current = false;
         if root.current_queue_index >= 0 {
             root.playlist_scroll_y = - Math.max(0px, root.current_queue_index * 44px - Math.max(0px, (root.height - 48px - 44px) / 2));
         }
@@ -23,6 +29,18 @@ export component PlaylistDrawerView inherits Rectangle {
 
     init => {
         if root.panel_tab == "PLAYLIST" {
+            root.scroll_to_current();
+        }
+    }
+
+    changed visible => {
+        if root.visible && root.panel_tab == "PLAYLIST" {
+            root.scroll_to_current();
+        }
+    }
+
+    changed height => {
+        if root.pending_scroll_to_current && root.visible && root.height > 48px && root.panel_tab == "PLAYLIST" {
             root.scroll_to_current();
         }
     }

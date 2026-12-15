@@ -228,17 +228,24 @@ pub fn current_queue_index(queue: &PlayQueue) -> i32 {
 
 static LAST_SYNCED_QUEUE_REV: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(u64::MAX);
+static LAST_SYNCED_LIBRARY_REV: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(u64::MAX);
 
 pub fn sync_queue_to_ui(ui: &AppWindow, queue: &PlayQueue, library: &LibraryStore) {
-    let rev = queue.revision();
+    let queue_rev = queue.revision();
+    let library_rev = library.ui_revision();
     ui.set_queue_items(queue_items_model(queue, library));
     ui.set_current_queue_index(current_queue_index(queue));
-    LAST_SYNCED_QUEUE_REV.store(rev, std::sync::atomic::Ordering::Release);
+    LAST_SYNCED_QUEUE_REV.store(queue_rev, std::sync::atomic::Ordering::Release);
+    LAST_SYNCED_LIBRARY_REV.store(library_rev, std::sync::atomic::Ordering::Release);
 }
 
 pub fn sync_queue_to_ui_if_needed(ui: &AppWindow, queue: &PlayQueue, library: &LibraryStore) {
-    let rev = queue.revision();
-    if LAST_SYNCED_QUEUE_REV.load(std::sync::atomic::Ordering::Acquire) != rev {
+    let queue_rev = queue.revision();
+    let library_rev = library.ui_revision();
+    if LAST_SYNCED_QUEUE_REV.load(std::sync::atomic::Ordering::Acquire) != queue_rev
+        || LAST_SYNCED_LIBRARY_REV.load(std::sync::atomic::Ordering::Acquire) != library_rev
+    {
         sync_queue_to_ui(ui, queue, library);
     }
 }

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use tracing::{info, warn};
@@ -269,6 +270,7 @@ pub struct LibraryStore {
     path: Arc<PathBuf>,
     persister: Arc<LibraryPersister>,
     cached_audio_ids: Arc<RwLock<HashSet<String>>>,
+    ui_revision: Arc<AtomicU64>,
 }
 
 impl LibraryStore {
@@ -313,6 +315,7 @@ impl LibraryStore {
             path,
             persister,
             cached_audio_ids,
+            ui_revision: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -335,14 +338,18 @@ impl LibraryStore {
             .collect()
     }
 
+    pub fn ui_revision(&self) -> u64 {
+        self.ui_revision.load(Ordering::Acquire)
+    }
+
     pub fn cached_audio_snapshot(&self) -> HashSet<String> {
         self.cached_audio_ids.read().unwrap().clone()
     }
 
     pub fn mark_audio_cached(&self, id: &str) {
         let safe_id = sanitize_cache_id(id);
-        if !safe_id.is_empty() {
-            self.cached_audio_ids.write().unwrap().insert(safe_id);
+        if !safe_id.is_empty() && self.cached_audio_ids.write().unwrap().insert(safe_id) {
+            self.ui_revision.fetch_add(1, Ordering::Release);
         }
     }
 
@@ -377,15 +384,16 @@ impl LibraryStore {
     /// Toggle a favorite and return its new favorite state.
     pub fn toggle_favorite(&self, track: TrackRecord) -> bool {
         let mut data = self.data.lock().unwrap();
-        if let Some(index) = data.favorites.iter().position(|saved| saved.id == track.id) {
+        let favorited = if let Some(index) = data.favorites.iter().position(|saved| saved.id == track.id) {
             data.favorites.remove(index);
-            self.save_locked(&data);
             false
         } else {
             data.favorites.insert(0, track);
-            self.save_locked(&data);
             true
-        }
+        };
+        self.ui_revision.fetch_add(1, Ordering::Release);
+        self.save_locked(&data);
+        favorited
     }
 
     /// Add multiple tracks to favorites if they are not already favorited.
@@ -403,6 +411,7 @@ impl LibraryStore {
             for track in added.iter().rev() {
                 data.favorites.insert(0, track.clone());
             }
+            self.ui_revision.fetch_add(1, Ordering::Release);
             self.save_locked(&data);
         }
         added
@@ -547,7 +556,9 @@ impl LibraryStore {
             if candidate.is_file() {
                 if let Ok(meta) = std::fs::metadata(&candidate) {
                     if meta.len() > 1024 {
-                        self.cached_audio_ids.write().unwrap().insert(safe_id);
+                        if self.cached_audio_ids.write().unwrap().insert(safe_id) {
+                            self.ui_revision.fetch_add(1, Ordering::Release);
+                        }
                         return Some(candidate);
                     }
                 }
@@ -623,6 +634,7 @@ impl LibraryStore {
             .collect();
 
         let cached_audio_ids = Arc::clone(&self.cached_audio_ids);
+        let ui_revision = Arc::clone(&self.ui_revision);
         std::thread::spawn(move || {
             // 1. Clean up any legacy %TEMP%\rs_yt_cover_*.png files
             if let Ok(temp_entries) = std::fs::read_dir(std::env::temp_dir()) {
@@ -706,8 +718,10 @@ impl LibraryStore {
                             break;
                         }
                         if std::fs::remove_file(&path).is_ok() {
-                            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                                cached_audio_ids.write().unwrap().remove(stem);
+                            if let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+                                && cached_audio_ids.write().unwrap().remove(stem)
+                            {
+                                ui_revision.fetch_add(1, Ordering::Release);
                             }
                             total_bytes = total_bytes.saturating_sub(size);
                             remaining_count = remaining_count.saturating_sub(1);
@@ -863,5 +877,40 @@ mod tests {
         let added2 = store.add_favorites(second_batch);
         assert!(added2.is_empty());
         assert_eq!(store.favorites().len(), 3);
+    }
+
+    #[test]
+    fn ui_revision_tracks_cache_and_favorite_mutations() {
+        let temp = TempLibraryDir::new();
+        let path = temp.0.join("library.json");
+        let store = LibraryStore::load_from_path(path);
+        let cache_dir = store.audio_cache_dir();
+        std::fs::create_dir_all(&cache_dir).unwrap();
+
+        let rev0 = store.ui_revision();
+        store.mark_audio_cached("track_a");
+        let rev1 = store.ui_revision();
+        assert!(rev1 > rev0);
+
+        // Idempotent mark does not bump revision
+        store.mark_audio_cached("track_a");
+        assert_eq!(store.ui_revision(), rev1);
+
+        // Disk cache discovery bumps revision once
+        std::fs::write(cache_dir.join("track_b.m4a"), vec![0u8; 2048]).unwrap();
+        assert!(store.find_cached_audio("track_b").is_some());
+        let rev2 = store.ui_revision();
+        assert!(rev2 > rev1);
+        assert!(store.find_cached_audio("track_b").is_some());
+        assert_eq!(store.ui_revision(), rev2);
+
+        // Favorite mutations bump revision
+        store.toggle_favorite(sample_track("fav_1"));
+        let rev3 = store.ui_revision();
+        assert!(rev3 > rev2);
+        assert!(store.add_favorites(vec![sample_track("fav_1")]).is_empty());
+        assert_eq!(store.ui_revision(), rev3);
+        assert_eq!(store.add_favorites(vec![sample_track("fav_2")]).len(), 1);
+        assert!(store.ui_revision() > rev3);
     }
 }
