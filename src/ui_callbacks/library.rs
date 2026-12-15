@@ -189,6 +189,7 @@ pub fn bind_library_controls(
                             .await
                             .is_ok()
                         {
+                            library_bg.mark_audio_cached(&track.id);
                             any_downloaded = true;
                         }
                     }
@@ -284,6 +285,7 @@ pub fn bind_library_controls(
                     if let Ok(_) =
                         extractor_bg.download_audio_track(&track_id, &cache_dir).await
                     {
+                        library_refresh.mark_audio_cached(&track_id);
                         let _ = ui_weak_refresh.upgrade_in_event_loop(move |ui| {
                             sync_queue_to_ui(&ui, &queue_refresh, &library_refresh);
                         });

@@ -135,9 +135,8 @@ async fn main() -> Result<()> {
             let cur_str = format_duration_secs(pos);
             let tot_str = format_duration_secs(dur);
             app.set_progress_ratio((pos / dur) as f32);
-            app.set_time_current(slint::SharedString::from(cur_str.clone()));
-            app.set_time_total(slint::SharedString::from(tot_str.clone()));
-            app.set_time_display(slint::SharedString::from(format!("{} / {}", cur_str, tot_str)));
+            app.set_time_current(slint::SharedString::from(cur_str));
+            app.set_time_total(slint::SharedString::from(tot_str));
         }
         if let Some(img) = load_cached_cover_image(&library, &last_track.id) {
             app.set_cover_image(img);
@@ -255,6 +254,7 @@ async fn main() -> Result<()> {
         library.update_playback_position(player.current_position());
     }
     library.save_queue(play_queue.to_track_records());
+    library.flush();
     player.stop();
     Ok(())
 }

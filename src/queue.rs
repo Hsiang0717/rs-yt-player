@@ -70,6 +70,7 @@ pub struct PlayQueue {
     repeat_mode: Arc<Mutex<RepeatMode>>,
     shuffle_enabled: Arc<Mutex<bool>>,
     autoplay_enabled: Arc<Mutex<bool>>,
+    revision: Arc<AtomicU64>,
 }
 
 impl PlayQueue {
@@ -82,7 +83,16 @@ impl PlayQueue {
             repeat_mode: Arc::new(Mutex::new(RepeatMode::Off)),
             shuffle_enabled: Arc::new(Mutex::new(false)),
             autoplay_enabled: Arc::new(Mutex::new(true)),
+            revision: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
+    }
+
+    fn bump_revision(&self) {
+        self.revision.fetch_add(1, Ordering::Release);
     }
 
     /// Append a track to the end of the playlist (idempotent: avoids duplicate entries).
@@ -91,6 +101,7 @@ impl PlayQueue {
         let mut state = self.state.lock().unwrap();
         if !state.tracks.iter().any(|q| same_track(q, &item)) {
             state.tracks.push(item);
+            self.bump_revision();
         }
     }
 
@@ -120,6 +131,7 @@ impl PlayQueue {
         if let Ok(mut pre_lock) = self.preloaded.lock() {
             *pre_lock = None;
         }
+        self.bump_revision();
     }
 
     /// Replace the playlist with a single starting track.
@@ -131,6 +143,7 @@ impl PlayQueue {
         if let Ok(mut pre_lock) = self.preloaded.lock() {
             *pre_lock = None;
         }
+        self.bump_revision();
     }
 
     /// Peek the next upcoming track in the playlist for gapless preloading.
@@ -153,10 +166,14 @@ impl PlayQueue {
         let query = canonical_query(&query);
         let mut state = self.state.lock().unwrap();
         if let Some(idx) = state.tracks.iter().position(|q| same_track(q, &query)) {
-            state.current_index = Some(idx);
+            if state.current_index != Some(idx) {
+                state.current_index = Some(idx);
+                self.bump_revision();
+            }
         } else {
             state.tracks.push(query);
             state.current_index = Some(state.tracks.len() - 1);
+            self.bump_revision();
         }
     }
 
@@ -179,6 +196,7 @@ impl PlayQueue {
                 thumbnail_url,
             },
         );
+        self.bump_revision();
     }
 
     pub fn to_track_records(&self) -> Vec<TrackRecord> {
@@ -218,6 +236,7 @@ impl PlayQueue {
                 state.tracks.push(query);
             }
         }
+        self.bump_revision();
     }
 
     pub fn current_query(&self) -> Option<String> {
@@ -271,6 +290,7 @@ impl PlayQueue {
                 return None;
             }
             state.current_index = Some(index);
+            self.bump_revision();
             state.tracks[index].clone()
         };
         let preloaded = self.take_preloaded_if_matches(&target);
@@ -303,6 +323,7 @@ impl PlayQueue {
         {
             *pre_lock = None;
         }
+        self.bump_revision();
         Some(removed)
     }
 
@@ -325,6 +346,7 @@ impl PlayQueue {
         if let Ok(mut pre_lock) = self.preloaded.lock() {
             *pre_lock = None;
         }
+        self.bump_revision();
         true
     }
 
@@ -371,6 +393,7 @@ impl PlayQueue {
                 }
             };
             state.current_index = Some(next_idx);
+            self.bump_revision();
             state.tracks[next_idx].clone()
         };
         let preloaded = self.take_preloaded_if_matches(&target);
@@ -397,6 +420,7 @@ impl PlayQueue {
             }
         };
         state.current_index = Some(prev_idx);
+        self.bump_revision();
         Some(state.tracks[prev_idx].clone())
     }
 
@@ -434,6 +458,7 @@ impl PlayQueue {
             *pre_lock = None;
         }
         self.titles.lock().unwrap().clear();
+        self.bump_revision();
     }
 
     /// Clear playlist items (legacy alias for full playlist reset).
@@ -444,6 +469,7 @@ impl PlayQueue {
         if let Ok(mut pre_lock) = self.preloaded.lock() {
             *pre_lock = None;
         }
+        self.bump_revision();
     }
 
     #[allow(dead_code)]
@@ -484,8 +510,10 @@ impl PlayQueue {
         }
         if !state.tracks.is_empty() {
             state.current_index = Some(0);
+            self.bump_revision();
             Some(state.tracks[0].clone())
         } else {
+            self.bump_revision();
             None
         }
     }

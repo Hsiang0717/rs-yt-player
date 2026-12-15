@@ -176,12 +176,16 @@ pub fn start_playback_polling_timer(
     let pending_seek_for_timer = Arc::clone(&pending_seek);
     let seek_seq_for_timer = seek_seq;
     let seek_lock_for_timer = seek_lock;
-    let mut queue_display_snapshot = Vec::<String>::new();
+    let mut last_queue_revision: u64 = queue_for_timer.revision();
     let mut last_tray_snapshot: Option<(String, String, bool)> = None;
     let mut stream_error_displayed = false;
     let mut last_smtc_sync = Instant::now();
     let mut last_pos_persist = Instant::now();
     let mut tick_counter: u64 = 0;
+    let mut last_progress_ratio: f32 = -1.0;
+    let mut last_buffer_ratio: f32 = -1.0;
+    let mut last_cur_secs: u64 = u64::MAX;
+    let mut last_tot_secs: u64 = u64::MAX;
 
     timer.start(
         slint::TimerMode::Repeated,
@@ -385,7 +389,10 @@ pub fn start_playback_polling_timer(
                                 ui.set_buffer_ratio(0.0);
                                 ui.set_time_current(slint::SharedString::from("00:00"));
                                 ui.set_time_total(slint::SharedString::from("00:00"));
-                                ui.set_time_display(slint::SharedString::from("00:00 / 00:00"));
+                                last_progress_ratio = 0.0;
+                                last_buffer_ratio = 0.0;
+                                last_cur_secs = 0;
+                                last_tot_secs = 0;
                             }
                         }
                         MediaControlEvent::SetPosition(pos) => {
@@ -492,9 +499,9 @@ pub fn start_playback_polling_timer(
             }
 
             if window_visible {
-                let current_queue_display = queue_for_timer.display_items();
-                if current_queue_display != queue_display_snapshot {
-                    queue_display_snapshot = current_queue_display;
+                let current_rev = queue_for_timer.revision();
+                if current_rev != last_queue_revision {
+                    last_queue_revision = current_rev;
                     if let Some(ui) = ui_weak_timer.upgrade() {
                         sync_queue_to_ui(&ui, &queue_for_timer, &library_for_timer);
                     }
@@ -547,7 +554,9 @@ pub fn start_playback_polling_timer(
                         && ui.get_has_active_track()
                     {
                         if player_for_timer.is_buffering() || is_pending_seek {
-                            ui.set_track_status(slint::SharedString::from("BUFFERING"));
+                            if ui.get_track_status() != "BUFFERING" {
+                                ui.set_track_status(slint::SharedString::from("BUFFERING"));
+                            }
                         } else if ui.get_track_status() == "BUFFERING" {
                             ui.set_track_status(slint::SharedString::from("PLAYING"));
                         }
@@ -570,20 +579,41 @@ pub fn start_playback_polling_timer(
                     {
                         if !ui.get_is_scrubbing() && !is_pending_seek {
                             let ratio = (current_pos / total_dur).clamp(0.0, 1.0);
-                            ui.set_progress_ratio(ratio);
+                            if (ratio - last_progress_ratio).abs() >= 0.0005
+                                || ((ratio == 0.0 || ratio == 1.0) && ratio != last_progress_ratio)
+                            {
+                                last_progress_ratio = ratio;
+                                ui.set_progress_ratio(ratio);
+                            }
 
-                            let cur_str = format_duration_secs(current_pos as f64);
-                            let tot_str = format_duration_secs(total_dur as f64);
-                            ui.set_time_current(slint::SharedString::from(cur_str.clone()));
-                            ui.set_time_total(slint::SharedString::from(tot_str.clone()));
-                            ui.set_time_display(slint::SharedString::from(format!(
-                                "{} / {}",
-                                cur_str, tot_str
-                            )));
+                            let cur_secs = (current_pos as f64).max(0.0).round() as u64;
+                            if cur_secs != last_cur_secs {
+                                last_cur_secs = cur_secs;
+                                ui.set_time_current(slint::SharedString::from(
+                                    format_duration_secs(current_pos as f64),
+                                ));
+                            }
+
+                            let tot_secs = (total_dur as f64).max(0.0).round() as u64;
+                            if tot_secs != last_tot_secs {
+                                last_tot_secs = tot_secs;
+                                ui.set_time_total(slint::SharedString::from(
+                                    format_duration_secs(total_dur as f64),
+                                ));
+                            }
+                        } else {
+                            // Force immediate re-sync once scrubbing or pending seek completes
+                            last_progress_ratio = -1.0;
+                            last_cur_secs = u64::MAX;
                         }
 
                         let buf_ratio = player_for_timer.buffer_ratio();
-                        if !is_pending_seek || buf_ratio > 0.0 {
+                        if (!is_pending_seek || buf_ratio > 0.0)
+                            && ((buf_ratio - last_buffer_ratio).abs() >= 0.002
+                                || ((buf_ratio == 0.0 || buf_ratio == 1.0)
+                                    && buf_ratio != last_buffer_ratio))
+                        {
+                            last_buffer_ratio = buf_ratio;
                             ui.set_buffer_ratio(buf_ratio);
                         }
                     }
