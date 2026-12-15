@@ -27,7 +27,7 @@ clusters:
   - cluster_id: flow_ui_callbacks_bind_library_controls
     summary: Binds user interaction callbacks for library tabs, favorites toggling, track favoriting, and enqueue-all operations
     entrypoint:
-      id: src/ui_callbacks/library.rs#L22-318
+      id: src/ui_callbacks/library.rs#L22-320
       symbol: bind_library_controls
       anchor: "pub fn bind_library_controls("
     chain: []
@@ -38,7 +38,7 @@ clusters:
   - cluster_id: flow_ui_callbacks_bind_playback_controls
     summary: Binds core transport controls play/pause, next track, previous track, stop, and loading abort
     entrypoint:
-      id: src/ui_callbacks/playback.rs#L13-87
+      id: src/ui_callbacks/playback.rs#L13-86
       symbol: bind_playback_controls
       anchor: "pub fn bind_playback_controls("
     chain: []
@@ -49,7 +49,7 @@ clusters:
   - cluster_id: flow_ui_callbacks_bind_seek_and_volume_controls
     summary: Binds timeline scrubbing, seek commit, and master volume adjustment sliders
     entrypoint:
-      id: src/ui_callbacks/playback.rs#L89-200
+      id: src/ui_callbacks/playback.rs#L88-198
       symbol: bind_seek_and_volume_controls
       anchor: "pub fn bind_seek_and_volume_controls("
     chain: []
@@ -71,7 +71,7 @@ clusters:
   - cluster_id: flow_ui_callbacks_bind_search_controls
     summary: Binds search input debounce, direct URL parsing, search execution via yt-dlp, and result selection/enqueueing
     entrypoint:
-      id: src/ui_callbacks/search.rs#L54-358
+      id: src/ui_callbacks/search.rs#L54-359
       symbol: bind_search_controls
       anchor: "pub fn bind_search_controls("
     chain: []

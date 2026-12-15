@@ -8,7 +8,7 @@ clusters:
       id: src/ui_callbacks.rs#L73-80
       symbol: PendingSeekState
     chain:
-      - node: src/app_timer.rs#L120-630
+      - node: src/app_timer.rs#L145-685
         symbol: start_playback_polling_timer
         effect: Reads PendingSeekState every 100ms tick; skips slider position overwrite while user_scrub is active
     rules:
@@ -18,7 +18,7 @@ clusters:
   - cluster_id: polling_timer_lifecycle_guards
     summary: Central 100ms Slint timer managing progress, position persistence, sleep/resume, and auto-advance
     entrypoint:
-      id: src/app_timer.rs#L120-630
+      id: src/app_timer.rs#L145-685
       symbol: start_playback_polling_timer
     chain:
       - node: src/win32_window.rs#L19-29
@@ -35,10 +35,10 @@ clusters:
       id: src/stream_reader/cache.rs#L3-10
       symbol: ByteCache
     chain:
-      - node: src/library.rs#L422-531
+      - node: src/library.rs#L606-719
         symbol: prune_cache_async
         effect: Enforces 3GB / 200-track disk audio cache and 300-cover LRU limits in background thread
-      - node: src/library.rs#L212-230
+      - node: src/library.rs#L391-409
         symbol: add_favorites
         effect: Batch deduplicates and prepends favorite tracks atomically to library.json
     rules:

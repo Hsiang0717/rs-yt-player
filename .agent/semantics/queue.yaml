@@ -25,7 +25,7 @@ clusters:
   - cluster_id: flow_queue_queueitem
     summary: Data structure representing an individual song entry in the play queue with title, artist, duration, and thumbnail URL
     entrypoint:
-      id: src/queue.rs#L251-257
+      id: src/queue.rs#L270-276
       symbol: QueueItem
       anchor: "..QueueItem::default()"
     chain: []
@@ -35,7 +35,7 @@ clusters:
   - cluster_id: flow_queue_playqueue
     summary: Thread-safe playlist queue coordinator supporting shuffle, repeat modes, item reordering, deduplication, and next-track lookahead
     entrypoint:
-      id: src/queue.rs#L567-576
+      id: src/queue.rs#L595-604
       symbol: PlayQueue
       anchor: "let queue = PlayQueue::new();"
     chain: []

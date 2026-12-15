@@ -165,7 +165,7 @@ clusters:
   - cluster_id: flow_win32_window_check_default_audio_device_changed
     summary: Polls IMMDeviceEnumerator default audio endpoint to detect headphone plug/unplug or Bluetooth audio route changes
     entrypoint:
-      id: src/win32_window.rs#L374-431
+      id: src/win32_window.rs#L374-437
       symbol: check_default_audio_device_changed
       anchor: "pub fn check_default_audio_device_changed() -> bool {"
     chain: []
@@ -175,7 +175,7 @@ clusters:
   - cluster_id: flow_win32_window_setup_windows_app_identity
     summary: Registers Windows AppUserModelID for explicit Windows taskbar grouping and SMTC thumbnail binding
     entrypoint:
-      id: src/win32_window.rs#L433-531
+      id: src/win32_window.rs#L439-537
       symbol: setup_windows_app_identity
       anchor: "pub fn setup_windows_app_identity() {"
     chain: []
