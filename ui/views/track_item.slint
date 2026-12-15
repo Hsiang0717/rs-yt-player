@@ -58,7 +58,7 @@ export component TrackItemView inherits Rectangle {
                     background: Theme.panel_bg;
                     y: (parent.height - self.height) / 2;
 
-                    Image {
+                    if root.item.cover.width == 0: Image {
                         source: @image-url("../icons/music-note.svg");
                         width: 16px;
                         height: 16px;
@@ -67,7 +67,7 @@ export component TrackItemView inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                     }
 
-                    Image {
+                    if root.item.cover.width > 0: Image {
                         source: root.item.cover;
                         image-fit: cover;
                         width: 100%;

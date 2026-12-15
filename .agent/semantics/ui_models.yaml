@@ -5,7 +5,7 @@ clusters:
   - cluster_id: flow_ui_models_load_cached_cover_image
     summary: Loads a locally cached track thumbnail image from the library directory and constructs a slint::Image instance
     entrypoint:
-      id: src/ui_models.rs#L14-36
+      id: src/ui_models.rs#L57-75
       symbol: load_cached_cover_image
       anchor: "pub fn load_cached_cover_image(library: &LibraryStore, id: &str) -> Option<slint::Image> {"
     chain: []
@@ -15,7 +15,7 @@ clusters:
   - cluster_id: flow_ui_models_sanitize_text
     summary: Cleans untrusted strings from YouTube metadata (stripping null bytes and control characters) for safe Slint rendering
     entrypoint:
-      id: src/ui_models.rs#L38-42
+      id: src/ui_models.rs#L77-81
       symbol: sanitize_text
       anchor: "pub fn sanitize_text(raw: &str) -> String {"
     chain: []
@@ -25,7 +25,7 @@ clusters:
   - cluster_id: flow_ui_models_record_from_search
     summary: Converts a SearchResult entity into a persistent TrackRecord
     entrypoint:
-      id: src/ui_models.rs#L44-52
+      id: src/ui_models.rs#L83-91
       symbol: record_from_search
       anchor: "pub fn record_from_search(result: SearchResult) -> TrackRecord {"
     chain: []
@@ -35,7 +35,7 @@ clusters:
   - cluster_id: flow_ui_models_record_from_audio
     summary: Converts extracted AudioMetadata into a persistent TrackRecord
     entrypoint:
-      id: src/ui_models.rs#L54-67
+      id: src/ui_models.rs#L93-106
       symbol: record_from_audio
       anchor: "pub fn record_from_audio(meta: &AudioMetadata) -> TrackRecord {"
     chain: []
@@ -45,7 +45,7 @@ clusters:
   - cluster_id: flow_ui_models_requested_video_id
     summary: Extracts the 11-character YouTube video ID from query strings or full URLs
     entrypoint:
-      id: src/ui_models.rs#L69-76
+      id: src/ui_models.rs#L108-115
       symbol: requested_video_id
       anchor: "pub fn requested_video_id(query: &str) -> Option<&str> {"
     chain: []
@@ -55,7 +55,7 @@ clusters:
   - cluster_id: flow_ui_models_query_video_id
     summary: Generates a deterministic cache key or video ID for a query string
     entrypoint:
-      id: src/ui_models.rs#L78-82
+      id: src/ui_models.rs#L117-121
       symbol: query_video_id
       anchor: "pub fn query_video_id(query: &str) -> String {"
     chain: []
@@ -65,7 +65,7 @@ clusters:
   - cluster_id: flow_ui_models_track_row_model
     summary: Constructs a Slint TrackRow UI struct from track attributes with favorite and active state indicators
     entrypoint:
-      id: src/ui_models.rs#L84-120
+      id: src/ui_models.rs#L123-164
       symbol: track_row_model
       anchor: "pub fn track_row_model("
     chain: []
@@ -75,7 +75,7 @@ clusters:
   - cluster_id: flow_ui_models_records_model
     summary: Converts a slice of TrackRecords into a Slint ModelRc<TrackRow> collection
     entrypoint:
-      id: src/ui_models.rs#L122-138
+      id: src/ui_models.rs#L166-182
       symbol: records_model
       anchor: "pub fn records_model("
     chain: []
@@ -85,7 +85,7 @@ clusters:
   - cluster_id: flow_ui_models_queue_items_model
     summary: Converts the current PlayQueue items into a Slint ModelRc<TrackRow> for the queue drawer
     entrypoint:
-      id: src/ui_models.rs#L140-171
+      id: src/ui_models.rs#L184-219
       symbol: queue_items_model
       anchor: "pub fn queue_items_model(queue: &PlayQueue, library: &LibraryStore) -> slint::ModelRc<TrackRow> {"
     chain: []
@@ -95,7 +95,7 @@ clusters:
   - cluster_id: flow_ui_models_current_queue_index
     summary: Retrieves the currently active playing track index as an i32 for Slint list selection
     entrypoint:
-      id: src/ui_models.rs#L173-179
+      id: src/ui_models.rs#L221-227
       symbol: current_queue_index
       anchor: "pub fn current_queue_index(queue: &PlayQueue) -> i32 {"
     chain: []
@@ -105,7 +105,7 @@ clusters:
   - cluster_id: flow_ui_models_sync_queue_to_ui
     summary: Synchronizes the current PlayQueue state and active selection index to the Slint AppWindow
     entrypoint:
-      id: src/ui_models.rs#L181-184
+      id: src/ui_models.rs#L229-232
       symbol: sync_queue_to_ui
       anchor: "pub fn sync_queue_to_ui(ui: &AppWindow, queue: &PlayQueue, library: &LibraryStore) {"
     chain: []
@@ -115,7 +115,7 @@ clusters:
   - cluster_id: flow_ui_models_apply_queue_expanded
     summary: Updates the Slint queue side-drawer visibility and triggers layout width transitions
     entrypoint:
-      id: src/ui_models.rs#L186-197
+      id: src/ui_models.rs#L234-245
       symbol: apply_queue_expanded
       anchor: "pub fn apply_queue_expanded(ui: &AppWindow, expanded: bool) {"
     chain: []
@@ -125,7 +125,7 @@ clusters:
   - cluster_id: flow_ui_models_cache_track_cover
     summary: Downloads a thumbnail image from a remote URL and persists it to the local covers directory
     entrypoint:
-      id: src/ui_models.rs#L199-217
+      id: src/ui_models.rs#L247-265
       symbol: cache_track_cover
       anchor: "pub async fn cache_track_cover("
     chain: []
@@ -135,7 +135,7 @@ clusters:
   - cluster_id: flow_ui_models_is_url
     summary: Heuristic check whether a search query string is an HTTP/HTTPS URL
     entrypoint:
-      id: src/ui_models.rs#L219-221
+      id: src/ui_models.rs#L267-269
       symbol: is_url
       anchor: "pub fn is_url(query: &str) -> bool {"
     chain: []

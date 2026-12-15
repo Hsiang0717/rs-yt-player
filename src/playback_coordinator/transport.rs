@@ -219,10 +219,8 @@ fn rewind_to_beginning(
         lock.set_playback(true, Some(Duration::ZERO));
     }
     if let Some(ui) = ui_weak.upgrade() {
-        let total_str = format_duration_secs(player.total_duration() as f64);
         ui.set_progress_ratio(0.0);
         ui.set_time_current(slint::SharedString::from("00:00"));
-        ui.set_time_display(slint::SharedString::from(format!("00:00 / {}", total_str)));
         ui.set_panel_message(slint::SharedString::from(message));
     }
 }
@@ -433,9 +431,8 @@ pub fn trigger_seek_to_ratio(
         ui.set_progress_ratio(ratio);
         let cur_str = format_duration_secs(target_secs as f64);
         let tot_str = format_duration_secs(total_dur as f64);
-        ui.set_time_current(slint::SharedString::from(cur_str.clone()));
-        ui.set_time_total(slint::SharedString::from(tot_str.clone()));
-        ui.set_time_display(slint::SharedString::from(format!("{} / {}", cur_str, tot_str)));
+        ui.set_time_current(slint::SharedString::from(cur_str));
+        ui.set_time_total(slint::SharedString::from(tot_str));
         ui.set_track_status(slint::SharedString::from("BUFFERING"));
     }
 

@@ -81,7 +81,6 @@ pub fn bind_playback_controls(
             ui.set_buffer_ratio(0.0);
             ui.set_time_current(slint::SharedString::from("00:00"));
             ui.set_time_total(slint::SharedString::from("00:00"));
-            ui.set_time_display(slint::SharedString::from("00:00 / 00:00"));
         }
     });
 }
@@ -103,9 +102,8 @@ pub fn bind_seek_and_volume_controls(
         let cur_str = format_duration_secs(target_secs as f64);
         let tot_str = format_duration_secs(total_dur as f64);
         if let Some(ui) = ui_weak_scrub.upgrade() {
-            ui.set_time_current(slint::SharedString::from(cur_str.clone()));
-            ui.set_time_total(slint::SharedString::from(tot_str.clone()));
-            ui.set_time_display(slint::SharedString::from(format!("{} / {}", cur_str, tot_str)));
+            ui.set_time_current(slint::SharedString::from(cur_str));
+            ui.set_time_total(slint::SharedString::from(tot_str));
         }
     });
 

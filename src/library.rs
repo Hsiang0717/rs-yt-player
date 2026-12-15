@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::time::{Duration, Instant};
 use tracing::{info, warn};
 
 pub fn format_duration_secs(seconds: f64) -> String {
@@ -126,10 +128,147 @@ impl Default for LibraryData {
     }
 }
 
+struct PersistSignal {
+    dirty: bool,
+    shutdown: bool,
+}
+
+struct LibraryPersister {
+    signal: Arc<(Mutex<PersistSignal>, Condvar)>,
+    handle: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+impl LibraryPersister {
+    fn spawn(data: Arc<Mutex<LibraryData>>, path: Arc<PathBuf>) -> Self {
+        let signal = Arc::new((
+            Mutex::new(PersistSignal {
+                dirty: false,
+                shutdown: false,
+            }),
+            Condvar::new(),
+        ));
+        let signal_bg = Arc::clone(&signal);
+        let handle = std::thread::Builder::new()
+            .name("library-persister".to_string())
+            .spawn(move || {
+                let (lock, cvar) = &*signal_bg;
+                loop {
+                    let mut guard = lock.lock().unwrap();
+                    while !guard.dirty && !guard.shutdown {
+                        guard = cvar.wait(guard).unwrap();
+                    }
+                    if guard.shutdown {
+                        let needs_flush = guard.dirty;
+                        guard.dirty = false;
+                        drop(guard);
+                        if needs_flush {
+                            let snapshot = data.lock().unwrap().clone();
+                            write_library_atomic(&path, &snapshot);
+                        }
+                        break;
+                    }
+                    // Coalesce rapid mutations (e.g. volume drags) over a 300ms window
+                    let deadline = Instant::now() + Duration::from_millis(300);
+                    while !guard.shutdown {
+                        let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                            break;
+                        };
+                        let (next_guard, timeout) = cvar.wait_timeout(guard, rem).unwrap();
+                        guard = next_guard;
+                        if timeout.timed_out() {
+                            break;
+                        }
+                    }
+                    guard.dirty = false;
+                    drop(guard);
+                    let snapshot = data.lock().unwrap().clone();
+                    write_library_atomic(&path, &snapshot);
+                }
+            })
+            .ok();
+
+        Self {
+            signal,
+            handle: Mutex::new(handle),
+        }
+    }
+
+    fn mark_dirty(&self) {
+        let (lock, cvar) = &*self.signal;
+        if let Ok(mut guard) = lock.lock() {
+            guard.dirty = true;
+            cvar.notify_one();
+        }
+    }
+}
+
+impl Drop for LibraryPersister {
+    fn drop(&mut self) {
+        let (lock, cvar) = &*self.signal;
+        if let Ok(mut guard) = lock.lock() {
+            guard.shutdown = true;
+            cvar.notify_one();
+        }
+        if let Ok(mut handle_guard) = self.handle.lock()
+            && let Some(handle) = handle_guard.take()
+        {
+            let _ = handle.join();
+        }
+    }
+}
+
+pub fn sanitize_cache_id(id: &str) -> String {
+    id.chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-' || *ch == '_')
+        .collect()
+}
+
+fn scan_cached_audio_ids(dir: &Path) -> HashSet<String> {
+    let mut ids = HashSet::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return ids;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            continue;
+        };
+        if !matches!(ext, "m4a" | "webm" | "opus" | "mp3") {
+            continue;
+        }
+        if let Ok(meta) = entry.metadata()
+            && meta.is_file()
+            && meta.len() > 1024
+            && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+        {
+            ids.insert(stem.to_string());
+        }
+    }
+    ids
+}
+
+fn write_library_atomic(path: &Path, data: &LibraryData) {
+    let result = (|| -> anyhow::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let tmp_path = path.with_extension("json.tmp");
+        let bytes = serde_json::to_vec_pretty(data)?;
+        std::fs::write(&tmp_path, &bytes)?;
+        std::fs::rename(&tmp_path, path)?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        warn!("Could not save music library atomically: {:#}", error);
+    }
+}
+
 #[derive(Clone)]
 pub struct LibraryStore {
     data: Arc<Mutex<LibraryData>>,
     path: Arc<PathBuf>,
+    persister: Arc<LibraryPersister>,
+    cached_audio_ids: Arc<RwLock<HashSet<String>>>,
 }
 
 impl LibraryStore {
@@ -161,9 +300,49 @@ impl LibraryStore {
                 LibraryData::default()
             }
         };
+        let data = Arc::new(Mutex::new(data));
+        let path = Arc::new(path);
+        let audio_dir = path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("audio_cache");
+        let cached_audio_ids = Arc::new(RwLock::new(scan_cached_audio_ids(&audio_dir)));
+        let persister = Arc::new(LibraryPersister::spawn(Arc::clone(&data), Arc::clone(&path)));
         Self {
-            data: Arc::new(Mutex::new(data)),
-            path: Arc::new(path),
+            data,
+            path,
+            persister,
+            cached_audio_ids,
+        }
+    }
+
+    pub fn flush(&self) {
+        let (lock, _) = &*self.persister.signal;
+        if let Ok(mut guard) = lock.lock() {
+            guard.dirty = false;
+        }
+        let snapshot = self.data.lock().unwrap().clone();
+        write_library_atomic(&self.path, &snapshot);
+    }
+
+    pub fn favorite_ids_snapshot(&self) -> HashSet<String> {
+        self.data
+            .lock()
+            .unwrap()
+            .favorites
+            .iter()
+            .map(|t| t.id.clone())
+            .collect()
+    }
+
+    pub fn cached_audio_snapshot(&self) -> HashSet<String> {
+        self.cached_audio_ids.read().unwrap().clone()
+    }
+
+    pub fn mark_audio_cached(&self, id: &str) {
+        let safe_id = sanitize_cache_id(id);
+        if !safe_id.is_empty() {
+            self.cached_audio_ids.write().unwrap().insert(safe_id);
         }
     }
 
@@ -358,10 +537,7 @@ impl LibraryStore {
     }
 
     pub fn find_cached_audio(&self, id: &str) -> Option<PathBuf> {
-        let safe_id: String = id
-            .chars()
-            .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-' || *ch == '_')
-            .collect();
+        let safe_id = sanitize_cache_id(id);
         if safe_id.is_empty() {
             return None;
         }
@@ -371,6 +547,7 @@ impl LibraryStore {
             if candidate.is_file() {
                 if let Ok(meta) = std::fs::metadata(&candidate) {
                     if meta.len() > 1024 {
+                        self.cached_audio_ids.write().unwrap().insert(safe_id);
                         return Some(candidate);
                     }
                 }
@@ -380,6 +557,13 @@ impl LibraryStore {
     }
 
     pub fn is_audio_cached(&self, id: &str) -> bool {
+        let safe_id = sanitize_cache_id(id);
+        if safe_id.is_empty() {
+            return false;
+        }
+        if self.cached_audio_ids.read().unwrap().contains(&safe_id) {
+            return true;
+        }
         self.find_cached_audio(id).is_some()
     }
 
@@ -438,6 +622,7 @@ impl LibraryStore {
             })
             .collect();
 
+        let cached_audio_ids = Arc::clone(&self.cached_audio_ids);
         std::thread::spawn(move || {
             // 1. Clean up any legacy %TEMP%\rs_yt_cover_*.png files
             if let Ok(temp_entries) = std::fs::read_dir(std::env::temp_dir()) {
@@ -521,6 +706,9 @@ impl LibraryStore {
                             break;
                         }
                         if std::fs::remove_file(&path).is_ok() {
+                            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                                cached_audio_ids.write().unwrap().remove(stem);
+                            }
                             total_bytes = total_bytes.saturating_sub(size);
                             remaining_count = remaining_count.saturating_sub(1);
                         }
@@ -530,20 +718,8 @@ impl LibraryStore {
         });
     }
 
-    fn save_locked(&self, data: &LibraryData) {
-        let result = (|| -> anyhow::Result<()> {
-            if let Some(parent) = self.path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            let tmp_path = self.path.with_extension("json.tmp");
-            let bytes = serde_json::to_vec_pretty(data)?;
-            std::fs::write(&tmp_path, &bytes)?;
-            std::fs::rename(&tmp_path, self.path.as_ref())?;
-            Ok(())
-        })();
-        if let Err(error) = result {
-            warn!("Could not save music library atomically: {:#}", error);
-        }
+    fn save_locked(&self, _data: &LibraryData) {
+        self.persister.mark_dirty();
     }
 }
 

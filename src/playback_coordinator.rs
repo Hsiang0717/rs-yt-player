@@ -146,12 +146,8 @@ pub async fn play_with_metadata(
                 });
                 ui.set_buffer_ratio(if is_local_file { 1.0 } else { 0.0 });
                 let pos_str = format_duration_secs(start_offset_secs as f64);
-                ui.set_time_current(slint::SharedString::from(pos_str.clone()));
-                ui.set_time_total(slint::SharedString::from(duration_str.clone()));
-                ui.set_time_display(slint::SharedString::from(format!(
-                    "{} / {}",
-                    pos_str, duration_str
-                )));
+                ui.set_time_current(slint::SharedString::from(pos_str));
+                ui.set_time_total(slint::SharedString::from(duration_str));
 
                 if let Some(img) = load_cached_cover_image(&library_for_ui, &record.id)
                     .or_else(|| cover_path.and_then(|p| slint::Image::load_from_path(&p).ok()))
@@ -186,7 +182,6 @@ pub async fn play_with_metadata(
                 ui.set_buffer_ratio(0.0);
                 ui.set_time_current(slint::SharedString::from("00:00"));
                 ui.set_time_total(slint::SharedString::from("00:00"));
-                ui.set_time_display(slint::SharedString::from("00:00 / 00:00"));
             }
         }
     });
@@ -361,6 +356,7 @@ pub async fn play_track(
                         if let Ok(_) =
                             extractor_bg.download_audio_track(&track_id, &cache_dir).await
                         {
+                            library_refresh.mark_audio_cached(&track_id);
                             library_refresh.prune_cache_async(300);
                             let _ = ui_weak_refresh.upgrade_in_event_loop(move |ui| {
                                 sync_queue_to_ui(&ui, &queue_refresh, &library_refresh);

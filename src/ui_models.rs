@@ -1,5 +1,5 @@
 use crate::extractor::{AudioMetadata, SearchResult};
-use crate::library::{LibraryStore, TrackRecord};
+use crate::library::{LibraryStore, TrackRecord, sanitize_cache_id};
 use crate::queue::PlayQueue;
 use crate::{AppWindow, TrackRow};
 use slint::ComponentHandle;
@@ -7,16 +7,59 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use tracing::info;
 
-thread_local! {
-    static COVER_IMAGE_CACHE: RefCell<HashMap<String, slint::Image>> = RefCell::new(HashMap::new());
+const COVER_CACHE_CAPACITY: usize = 250;
+const COVER_CACHE_EVICT_BATCH: usize = 32;
+
+struct CoverLruCache {
+    entries: HashMap<String, (slint::Image, u64)>,
+    tick: u64,
 }
 
-/// Loads a track cover image using an in-memory UI thread cache to avoid redundant PNG disk decoding.
+impl CoverLruCache {
+    fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+            tick: 0,
+        }
+    }
+
+    fn get(&mut self, id: &str) -> Option<slint::Image> {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if let Some((img, last_used)) = self.entries.get_mut(id) {
+            *last_used = tick;
+            return Some(img.clone());
+        }
+        None
+    }
+
+    fn insert(&mut self, id: String, img: slint::Image) {
+        if self.entries.len() >= COVER_CACHE_CAPACITY && !self.entries.contains_key(&id) {
+            let mut oldest: Vec<(String, u64)> = self
+                .entries
+                .iter()
+                .map(|(k, (_, used))| (k.clone(), *used))
+                .collect();
+            oldest.sort_unstable_by_key(|(_, used)| *used);
+            for (evict_key, _) in oldest.into_iter().take(COVER_CACHE_EVICT_BATCH) {
+                self.entries.remove(&evict_key);
+            }
+        }
+        self.tick = self.tick.wrapping_add(1);
+        self.entries.insert(id, (img, self.tick));
+    }
+}
+
+thread_local! {
+    static COVER_IMAGE_CACHE: RefCell<CoverLruCache> = RefCell::new(CoverLruCache::new());
+}
+
+/// Loads a track cover image using an in-memory UI thread LRU cache to avoid redundant PNG disk decoding.
 pub fn load_cached_cover_image(library: &LibraryStore, id: &str) -> Option<slint::Image> {
     if id.is_empty() {
         return None;
     }
-    let cached = COVER_IMAGE_CACHE.with(|cache| cache.borrow().get(id).cloned());
+    let cached = COVER_IMAGE_CACHE.with(|cache| cache.borrow_mut().get(id));
     if let Some(img) = cached {
         return Some(img);
     }
@@ -26,11 +69,7 @@ pub fn load_cached_cover_image(library: &LibraryStore, id: &str) -> Option<slint
     }
     let img = slint::Image::load_from_path(&cover_file).ok()?;
     COVER_IMAGE_CACHE.with(|cache| {
-        let mut map = cache.borrow_mut();
-        if map.len() >= 250 {
-            map.clear();
-        }
-        map.insert(id.to_string(), img.clone());
+        cache.borrow_mut().insert(id.to_string(), img.clone());
     });
     Some(img)
 }
@@ -93,6 +132,9 @@ pub fn track_row_model(
         String::new()
     };
 
+    let favorite_ids = library.favorite_ids_snapshot();
+    let cached_audio_ids = library.cached_audio_snapshot();
+
     let rows = tracks
         .into_iter()
         .map(|(track, key)| {
@@ -104,6 +146,8 @@ pub fn track_row_model(
             } else {
                 false
             };
+            let is_favorite = favorite_ids.contains(&track.id);
+            let is_cached = cached_audio_ids.contains(&sanitize_cache_id(&track.id));
             TrackRow {
                 key: slint::SharedString::from(key),
                 title: slint::SharedString::from(track.title),
@@ -111,8 +155,8 @@ pub fn track_row_model(
                 duration: slint::SharedString::from(duration),
                 cover,
                 is_current,
-                is_favorite: library.is_favorite(&track.id),
-                is_cached: library.is_audio_cached(&track.id),
+                is_favorite,
+                is_cached,
             }
         })
         .collect::<Vec<_>>();
@@ -140,6 +184,8 @@ pub fn records_model(
 pub fn queue_items_model(queue: &PlayQueue, library: &LibraryStore) -> slint::ModelRc<TrackRow> {
     let current_key = queue.current_query();
     let history_len = queue.history_len();
+    let favorite_ids = library.favorite_ids_snapshot();
+    let cached_audio_ids = library.cached_audio_snapshot();
     let rows = queue
         .all_playlist_items()
         .into_iter()
@@ -155,6 +201,8 @@ pub fn queue_items_model(queue: &PlayQueue, library: &LibraryStore) -> slint::Mo
             let cover = load_cached_cover_image(library, &track.id).unwrap_or_default();
             let duration = track.duration_label();
             let is_current = current_key.is_some() && index == history_len;
+            let is_favorite = favorite_ids.contains(&track.id);
+            let is_cached = cached_audio_ids.contains(&sanitize_cache_id(&track.id));
             TrackRow {
                 key: slint::SharedString::from(item.query),
                 title: slint::SharedString::from(track.title),
@@ -162,8 +210,8 @@ pub fn queue_items_model(queue: &PlayQueue, library: &LibraryStore) -> slint::Mo
                 duration: slint::SharedString::from(duration),
                 cover,
                 is_current,
-                is_favorite: library.is_favorite(&track.id),
-                is_cached: library.is_audio_cached(&track.id),
+                is_favorite,
+                is_cached,
             }
         })
         .collect::<Vec<_>>();
